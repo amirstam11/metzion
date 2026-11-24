@@ -56,7 +56,18 @@ public class MainActivity extends AppCompatActivity {
     // TODO 6: מציגים את המצב הנוכחי. מקרה קצה: עוד אין דיווחים
     private void refresh() {
         FoundItem latest = ItemRepository.getLatest();
-        // tvCount = "דווחו X מציאות" (ItemRepository.size)
+        String tvCount = "דווחו" + ItemRepository.size() + "מציאות";
+
+        if (latest == null){
+            tvLatest.setText("עדיין אין דיווחים");
+            btnNavigate.setEnabled(false);
+            btnShare.setEnabled(false);
+        } else {
+            tvLatest.setText(latest.getTitle() + latest.getLocation() + latest.getTimeText());
+            btnNavigate.setEnabled(true);
+            btnShare.setEnabled(true);
+        }
+
         // latest == null -> tvLatest = "עוד אין דיווחים...", ולכבות את btnNavigate ו-btnShare (setEnabled(false))
         // אחרת -> tvLatest = שם, מקום ושעה של האחרונה, ולהדליק את שני הכפתורים
     }
