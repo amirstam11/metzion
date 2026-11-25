@@ -27,6 +27,17 @@ public class MainActivity extends AppCompatActivity {
                 // RESULT_OK ו-getData לא null -> ליצור FoundItem משלושת ה-extras,
                 //   ItemRepository.add, refresh() ו-Toast "הדיווח נוסף"
                 // אחרת (ביטול או כפתור חזור) -> Toast "הדיווח בוטל"
+                if (result.getResultCode() == RESULT_OK && result.getData() != null){
+                    String title = result.getData().getStringExtra("EXTRA_TITLE");
+                    String location = result.getData().getStringExtra("EXTRA_LOCATION");
+                    String phone = result.getData().getStringExtra("EXTRA_PHONE");
+
+                    FoundItem foundItem = new FoundItem(title, location, phone);
+                    ItemRepository.add(foundItem);
+                    refresh();
+
+                }
+
 
             });
 
@@ -44,6 +55,11 @@ public class MainActivity extends AppCompatActivity {
         Button btnCallOffice = findViewById(R.id.btnCallOffice);
 
         // TODO 4: btnReport פותח את ReportActivity דרך reportLauncher.launch(new Intent(this, ReportActivity.class))
+        btnReport.setOnClickListener(view -> {
+            reportLauncher.launch(new Intent(this, ReportActivity.class));
+        });
+
+
 
         // TODO 5: שלושה Intents מרומזים, דרך IntentHelper
         //   btnCallOffice -> IntentHelper.dial עם OFFICE_PHONE
@@ -52,6 +68,7 @@ public class MainActivity extends AppCompatActivity {
 
         refresh();
     }
+
 
     // TODO 6: מציגים את המצב הנוכחי. מקרה קצה: עוד אין דיווחים
     private void refresh() {

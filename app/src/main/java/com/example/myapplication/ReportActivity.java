@@ -31,6 +31,10 @@ public class ReportActivity extends AppCompatActivity {
 
         btnSave.setOnClickListener(v -> save());
         // TODO 1: בלחיצה על btnCancel: setResult(RESULT_CANCELED) ואז finish()
+        btnCancel.setOnClickListener(view -> {
+            setResult(RESULT_CANCELED);
+            finish();
+        });
 
     }
 
@@ -41,10 +45,19 @@ public class ReportActivity extends AppCompatActivity {
         String phone = etPhone.getText().toString().trim().replace("-", "");
 
         // TODO 2א: שם ריק -> etTitle.setError("מה מצאתם?") ו-return. אותו דבר למקום (etLocation)
+        if (title.isEmpty()) {etTitle.setError("מה מצאתם?"); return;}
+        if (location.isEmpty()) {etLocation.setError("איפה מצאתם?"); return;}
+        if (!phone.isEmpty() && !phone.matches("^0\\d{8,9}$")) {etPhone.setError("טלפון לא תקין"); return;}
+
         //   הטלפון לא חובה. אם הוא לא ריק ולא מתאים לתבנית "0\\d{8,9}" (phone.matches) -> setError ו-return
 
         // TODO 2ב: Intent data = new Intent(), שלושה putExtra עם EXTRA_TITLE / EXTRA_LOCATION / EXTRA_PHONE,
         //   setResult(RESULT_OK, data) ואז finish()
-
+        Intent data = new Intent();
+        data.putExtra("EXTRA_TITLE", title);
+        data.putExtra("EXTRA_LOCATION", location);
+        data.putExtra("EXTRA_PHONE", phone);
+        setResult(RESULT_OK, data);
+        finish();
     }
 }
