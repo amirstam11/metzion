@@ -35,9 +35,10 @@ public class MainActivity extends AppCompatActivity {
                     FoundItem foundItem = new FoundItem(title, location, phone);
                     ItemRepository.add(foundItem);
                     refresh();
-
+                    Toast.makeText(this, "הדיווח נוסף", Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(this, "הדיווח בוטל", Toast.LENGTH_LONG).show();
                 }
-
 
             });
 
@@ -66,6 +67,19 @@ public class MainActivity extends AppCompatActivity {
         //   btnNavigate -> IntentHelper.navigate עם המקום של ItemRepository.getLatest() (לבדוק שלא null)
         //   btnShare -> IntentHelper.share עם toShareText של האחרונה (לבדוק שלא null)
 
+        btnCallOffice.setOnClickListener(view -> {
+            IntentHelper.dial(this, OFFICE_PHONE, btnCallOffice);
+        });
+        btnNavigate.setOnClickListener(view -> {
+            if (ItemRepository.getLatest() != null){
+                IntentHelper.navigate(this, ItemRepository.getLatest().getLocation());
+            }
+        });
+        btnShare.setOnClickListener(view -> {
+            IntentHelper.share(this, ItemRepository.getLatest().toShareText());
+        });
+
+
         refresh();
     }
 
@@ -73,14 +87,14 @@ public class MainActivity extends AppCompatActivity {
     // TODO 6: מציגים את המצב הנוכחי. מקרה קצה: עוד אין דיווחים
     private void refresh() {
         FoundItem latest = ItemRepository.getLatest();
-        String tvCount = "דווחו" + ItemRepository.size() + "מציאות";
+        tvCount.setText("דווחו " + ItemRepository.size() + " מציאות");
 
         if (latest == null){
             tvLatest.setText("עדיין אין דיווחים");
             btnNavigate.setEnabled(false);
             btnShare.setEnabled(false);
         } else {
-            tvLatest.setText(latest.getTitle() + latest.getLocation() + latest.getTimeText());
+            tvLatest.setText(latest.getTitle() + " " + latest.getLocation() + " " + latest.getTimeText());
             btnNavigate.setEnabled(true);
             btnShare.setEnabled(true);
         }
