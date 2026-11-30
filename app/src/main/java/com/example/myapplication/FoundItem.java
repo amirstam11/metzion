@@ -1,15 +1,19 @@
 package com.example.myapplication;
 
+import android.graphics.Bitmap;
+
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
+// מציאה אחת. מחלקה רגילה, כמו ב-C#. בכל שלב של הפרויקט היא תקבל עוד שדות
 public class FoundItem {
 
     private String title;
     private String location;
     private String finderPhone;
     private long createdAt;
+    private Bitmap photo;   // שלב 2: תמונה מהמצלמה, או null
 
     public FoundItem(String title, String location, String finderPhone) {
         this.title = title;
@@ -30,6 +34,14 @@ public class FoundItem {
         return finderPhone;
     }
 
+    public Bitmap getPhoto() {
+        return photo;
+    }
+
+    public void setPhoto(Bitmap photo) {
+        this.photo = photo;
+    }
+
     public boolean hasPhone() {
         return finderPhone != null && !finderPhone.isEmpty();
     }
@@ -47,4 +59,3 @@ public class FoundItem {
         return text;
     }
 }
-

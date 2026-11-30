@@ -4,13 +4,12 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
-import android.widget.Button;
 import android.widget.Toast;
 
 public class IntentHelper {
 
     // חייגן עם המספר מוכן. לא צריך הרשאה, כי המשתמש לוחץ "חייג" בעצמו
-    public static void dial(Context context, String phone, Button btnCallOffice) {
+    public static void dial(Context context, String phone) {
         if (phone == null || phone.isEmpty()) {
             Toast.makeText(context, "אין מספר טלפון", Toast.LENGTH_SHORT).show();
             return;

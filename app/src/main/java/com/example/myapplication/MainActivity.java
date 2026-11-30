@@ -1,53 +1,55 @@
 package com.example.myapplication;
 
-import android.annotation.SuppressLint;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.IntentCompat;
 
 public class MainActivity extends AppCompatActivity {
 
     // הטלפון של מזכירות בית הספר. להחליף במספר אמיתי
     public static final String OFFICE_PHONE = "0501234567";
 
+    private ImageView ivLatest;
     private TextView tvCount;
     private TextView tvLatest;
     private Button btnNavigate;
     private Button btnShare;
 
-    // TODO 3: Intent מפורש + תוצאה. מסך הדיווח מחזיר את פרטי המציאה
+    // Intent מפורש + תוצאה (שלב 1). מסך הדיווח מחזיר את פרטי המציאה
     private final ActivityResultLauncher<Intent> reportLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
-                // RESULT_OK ו-getData לא null -> ליצור FoundItem משלושת ה-extras,
-                //   ItemRepository.add, refresh() ו-Toast "הדיווח נוסף"
-                // אחרת (ביטול או כפתור חזור) -> Toast "הדיווח בוטל"
-                if (result.getResultCode() == RESULT_OK && result.getData() != null){
-                    String title = result.getData().getStringExtra("EXTRA_TITLE");
-                    String location = result.getData().getStringExtra("EXTRA_LOCATION");
-                    String phone = result.getData().getStringExtra("EXTRA_PHONE");
-
-                    FoundItem foundItem = new FoundItem(title, location, phone);
-                    ItemRepository.add(foundItem);
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    Intent data = result.getData();
+                    FoundItem item = new FoundItem(
+                            data.getStringExtra(ReportActivity.EXTRA_TITLE),
+                            data.getStringExtra(ReportActivity.EXTRA_LOCATION),
+                            data.getStringExtra(ReportActivity.EXTRA_PHONE));
+                    // שלב 2, TODO 8ב: לקרוא את התמונה מהפתק ולשמור אותה ב-item:
+                    //   IntentCompat.getParcelableExtra(data, ReportActivity.EXTRA_PHOTO, Bitmap.class)
+                    //   (יכול להיות null אם דיווחו בלי תמונה) ואז item.setPhoto
+                    ItemRepository.add(item);
                     refresh();
-                    Toast.makeText(this, "הדיווח נוסף", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "הדיווח נוסף", Toast.LENGTH_SHORT).show();
                 } else {
-                    Toast.makeText(this, "הדיווח בוטל", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "הדיווח בוטל", Toast.LENGTH_SHORT).show();
                 }
-
             });
 
-    @SuppressLint("MissingInflatedId")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        ivLatest = findViewById(R.id.ivLatest);
         tvCount = findViewById(R.id.tvCount);
         tvLatest = findViewById(R.id.tvLatest);
         btnNavigate = findViewById(R.id.btnNavigate);
@@ -55,51 +57,44 @@ public class MainActivity extends AppCompatActivity {
         Button btnReport = findViewById(R.id.btnReport);
         Button btnCallOffice = findViewById(R.id.btnCallOffice);
 
-        // TODO 4: btnReport פותח את ReportActivity דרך reportLauncher.launch(new Intent(this, ReportActivity.class))
-        btnReport.setOnClickListener(view -> {
-            reportLauncher.launch(new Intent(this, ReportActivity.class));
-        });
+        btnReport.setOnClickListener(v -> reportLauncher.launch(new Intent(this, ReportActivity.class)));
 
-
-
-        // TODO 5: שלושה Intents מרומזים, דרך IntentHelper
-        //   btnCallOffice -> IntentHelper.dial עם OFFICE_PHONE
-        //   btnNavigate -> IntentHelper.navigate עם המקום של ItemRepository.getLatest() (לבדוק שלא null)
-        //   btnShare -> IntentHelper.share עם toShareText של האחרונה (לבדוק שלא null)
-
-        btnCallOffice.setOnClickListener(view -> {
-            IntentHelper.dial(this, OFFICE_PHONE, btnCallOffice);
-        });
-        btnNavigate.setOnClickListener(view -> {
-            if (ItemRepository.getLatest() != null){
-                IntentHelper.navigate(this, ItemRepository.getLatest().getLocation());
+        // Intents מרומזים, דרך IntentHelper
+        btnCallOffice.setOnClickListener(v -> IntentHelper.dial(this, OFFICE_PHONE));
+        btnNavigate.setOnClickListener(v -> {
+            FoundItem latest = ItemRepository.getLatest();
+            if (latest != null) {
+                IntentHelper.navigate(this, latest.getLocation());
             }
         });
-        btnShare.setOnClickListener(view -> {
-            IntentHelper.share(this, ItemRepository.getLatest().toShareText());
+        btnShare.setOnClickListener(v -> {
+            FoundItem latest = ItemRepository.getLatest();
+            if (latest != null) {
+                IntentHelper.share(this, latest.toShareText());
+            }
         });
-
 
         refresh();
     }
 
-
-    // TODO 6: מציגים את המצב הנוכחי. מקרה קצה: עוד אין דיווחים
+    // מציגים את המצב הנוכחי. מקרה קצה: עוד אין דיווחים
     private void refresh() {
         FoundItem latest = ItemRepository.getLatest();
         tvCount.setText("דווחו " + ItemRepository.size() + " מציאות");
-
-        if (latest == null){
-            tvLatest.setText("עדיין אין דיווחים");
+        if (latest == null) {
+            tvLatest.setText("עוד אין דיווחים. מצאתם משהו? דווחו!");
+            ivLatest.setImageResource(android.R.drawable.ic_menu_camera);
             btnNavigate.setEnabled(false);
             btnShare.setEnabled(false);
         } else {
-            tvLatest.setText(latest.getTitle() + " " + latest.getLocation() + " " + latest.getTimeText());
+            tvLatest.setText("האחרון: " + latest.getTitle() + "\n" + latest.getLocation() + " · " + latest.getTimeText());
+            if (latest.getPhoto() != null) {
+                ivLatest.setImageBitmap(latest.getPhoto());
+            } else {
+                ivLatest.setImageResource(android.R.drawable.ic_menu_camera);
+            }
             btnNavigate.setEnabled(true);
             btnShare.setEnabled(true);
         }
-
-        // latest == null -> tvLatest = "עוד אין דיווחים...", ולכבות את btnNavigate ו-btnShare (setEnabled(false))
-        // אחרת -> tvLatest = שם, מקום ושעה של האחרונה, ולהדליק את שני הכפתורים
     }
 }
