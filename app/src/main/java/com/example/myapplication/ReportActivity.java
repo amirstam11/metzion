@@ -44,6 +44,8 @@ public class ReportActivity extends AppCompatActivity {
     private final ActivityResultLauncher<String> requestCamera =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
                 // אישר -> goodToGo. סירב -> onCameraDenied
+                if (granted) {goodToGo();}
+                else {onCameraDenied();}
             });
 
     // שלב 2, TODO 3: התמונה מהמצלמה, או null אם המשתמש ביטל
@@ -51,6 +53,13 @@ public class ReportActivity extends AppCompatActivity {
             registerForActivityResult(new ActivityResultContracts.TakePicturePreview(), bitmap -> {
                 // לא null -> לשמור ב-photo, להציג ב-ivPhoto, ולכתוב ב-tvPhotoStatus "התמונה נוספה"
                 // null -> Toast "הצילום בוטל"
+                if (bitmap != null){
+                    photo = bitmap;
+                    ivPhoto.setImageBitmap(photo);
+                    tvPhotoStatus.setText("התמונה נוספה");
+                } else {
+                    Toast.makeText(this, "הצילום בוטל", Toast.LENGTH_SHORT).show();
+                }
             });
 
     @Override
@@ -77,6 +86,7 @@ public class ReportActivity extends AppCompatActivity {
         // שלב 2, TODO 7: סיבוב מסך בונה את המסך מחדש. מחזירים את התמונה ששמרנו
         //   אם savedInstanceState לא null: BundleCompat.getParcelable(savedInstanceState, EXTRA_PHOTO, Bitmap.class)
         //   ואם התמונה לא null, להציג אותה ב-ivPhoto
+
 
         btnPhoto.setOnClickListener(v -> checkAndRequestCamera());
         btnSettings.setOnClickListener(v -> openAppSettings());
@@ -124,6 +134,12 @@ public class ReportActivity extends AppCompatActivity {
     private void onCameraDenied() {
         //   rationale true -> סירוב רגיל: להסביר ב-tvPhotoStatus שאפשר לדווח גם בלי תמונה
         //   אחרת -> חסום: להסביר, ולהציג את btnSettings (View.VISIBLE)
+        if (shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)){
+            tvPhotoStatus.setText("אפשר לדווח גם בלי תמונה");
+        } else {
+            tvPhotoStatus.setText("ההרשאה חסומה");
+            btnSettings.setVisibility(View.VISIBLE);
+        }
     }
 
     private void openAppSettings() {
@@ -141,6 +157,9 @@ public class ReportActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         //   btnSettings מוצג וההרשאה כבר אושרה -> להסתיר אותו ולכתוב שאפשר לצלם
+        if (btnSettings.getVisibility() == View.VISIBLE && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED){
+            btnSettings.setVisibility(View.GONE);
+        }
     }
 
     private void save() {
