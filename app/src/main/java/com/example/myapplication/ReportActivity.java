@@ -86,6 +86,12 @@ public class ReportActivity extends AppCompatActivity {
         // שלב 2, TODO 7: סיבוב מסך בונה את המסך מחדש. מחזירים את התמונה ששמרנו
         //   אם savedInstanceState לא null: BundleCompat.getParcelable(savedInstanceState, EXTRA_PHOTO, Bitmap.class)
         //   ואם התמונה לא null, להציג אותה ב-ivPhoto
+        if (savedInstanceState != null){
+            photo = BundleCompat.getParcelable(savedInstanceState, EXTRA_PHOTO, Bitmap.class);
+            if (photo != null) {
+                ivPhoto.setImageBitmap(photo);
+            }
+        }
 
 
         btnPhoto.setOnClickListener(v -> checkAndRequestCamera());
@@ -188,6 +194,9 @@ public class ReportActivity extends AppCompatActivity {
         // שלב 2, TODO 8א: Bitmap הוא Parcelable ולכן נכנס לפתק.
         // מותר רק לתמונה קטנה (TakePicturePreview). תמונה גדולה תקריס: TransactionTooLargeException
         //   אם photo לא null -> data.putExtra(EXTRA_PHOTO, photo)
+        if (photo != null){
+            data.putExtra(EXTRA_PHOTO, photo);
+        }
         setResult(RESULT_OK, data);
         finish();
     }
@@ -196,6 +205,6 @@ public class ReportActivity extends AppCompatActivity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
-        //   outState.putParcelable(EXTRA_PHOTO, photo)
+        outState.putParcelable(EXTRA_PHOTO, photo);
     }
 }
