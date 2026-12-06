@@ -4,6 +4,8 @@ import android.app.Dialog;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -11,6 +13,7 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.ListView;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -40,12 +43,26 @@ public class MainActivity extends AppCompatActivity {
     // הטלפון של מזכירות בית הספר. להחליף במספר אמיתי
     public static final String OFFICE_PHONE = "0501234567";
     private static final String KEY_OPEN_ONLY = "openOnly";
+    private static final long REFRESH_MS = 60 * 1000;   // שלב 4: פעם בדקה
 
     // מה שמוצג עכשיו. לא תמיד שווה לכל הרשימה: יש סינון "רק מה שלא הוחזר"
     private final ArrayList<FoundItem> shownItems = new ArrayList<>();
     private ArrayAdapter<FoundItem> adapter;
     private DrawerLayout drawerLayout;
     private TextView tvEmpty;
+    private ProgressBar progressLoad;
+
+    // שלב 4: Handler של ה-UI Thread, ו-Runnable שמרענן את הרשימה ומכניס את עצמו שוב לתור
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    // שלב 4, TODO 4: כל דקה "לפני X דק'" מתעדכן, בלי שהמשתמש עושה כלום
+    private final Runnable refreshTicker = new Runnable() {
+        @Override
+        public void run() {
+            // מרעננים את ה-adapter, ומכניסים את this שוב לתור בעוד REFRESH_MS
+            adapter.notifyDataSetChanged();
+            handler.postDelayed(this, REFRESH_MS);
+        }
+    };
     private boolean openOnly = false;
 
     // Intent מפורש + תוצאה (שלבים 1–2). מסך הדיווח מחזיר את פרטי המציאה והתמונה
@@ -80,9 +97,8 @@ public class MainActivity extends AppCompatActivity {
         if (savedInstanceState != null) {
             openOnly = savedInstanceState.getBoolean(KEY_OPEN_ONLY);
         }
-        ItemRepository.seedDemoItems();
 
-        // שלב 3, TODO 2: ה-Adapter בונה שורה אחת מכל מציאה
+        // שלב 3: ה-Adapter בונה שורה אחת מכל מציאה
         adapter = new ArrayAdapter<FoundItem>(this, 0, shownItems) {
             @NonNull
             @Override
@@ -96,17 +112,15 @@ public class MainActivity extends AppCompatActivity {
                 TextView tvSubtitle = convertView.findViewById(R.id.tvSubtitle);
                 TextView tvBadge = convertView.findViewById(R.id.tvBadge);
 
-                // אם item לא null:
-                //   tvTitle = שם המציאה, tvSubtitle = מקום · שעה (getTimeText)
-                //   tvBadge: VISIBLE אם הוחזר, אחרת GONE. חובה בשני המקרים: convertView ממוחזר!
-                //   showImage(item, ivThumb)
-                if (item != null){
+                if (item != null) {
                     tvTitle.setText(item.getTitle());
-                    tvSubtitle.setText(item.getLocation() + " . " + item.getTimeText());
-                    if (item.isReturned()) {tvBadge.setVisibility(View.VISIBLE);}
-                    else {tvBadge.setVisibility(View.GONE);}
-                }
+                    // שלב 4, TODO 1ב: הזמן היחסי במקום השעה
+                    tvSubtitle.setText(item.getLocation() + " · " + item.getAgeText());
+                    // convertView ממוחזר: חייבים לקבוע את הבאדג' בשני המקרים, אחרת הוא "נדבק" לשורה אחרת
 
+                    tvBadge.setVisibility(item.isReturned() ? View.VISIBLE : View.GONE);
+                    showImage(item, ivThumb);
+                }
                 return convertView;
             }
         };
@@ -116,14 +130,10 @@ public class MainActivity extends AppCompatActivity {
         lvItems.setAdapter(adapter);
         lvItems.setEmptyView(tvEmpty);
 
-        // שלב 3, TODO 4: position הוא מקום ברשימה המוצגת (shownItems), לא ברשימה המלאה
-        //   setOnItemClickListener -> showDetails(shownItems.get(position))
-        lvItems.setOnItemClickListener((parent, view, position, id) -> {
-            showDetails(shownItems.get(position));
-        });
+        // שלב 3: position הוא מקום ברשימה המוצגת (shownItems), לא ברשימה המלאה
+        lvItems.setOnItemClickListener((parent, view, position, id) -> showDetails(shownItems.get(position)));
 
-        // שלב 3, TODO 7: לחיצה ארוכה מוחקת, אחרי אישור ב-AlertDialog
-        //   setOnItemLongClickListener -> confirmDelete(shownItems.get(position)) ו-return true
+        // שלב 3: לחיצה ארוכה מוחקת, אחרי אישור ב-AlertDialog
         lvItems.setOnItemLongClickListener((parent, view, position, id) -> {
             confirmDelete(shownItems.get(position));
             return true;
@@ -131,16 +141,45 @@ public class MainActivity extends AppCompatActivity {
 
         initializeMenu();
         refreshList();
+
+        // שלב 4, TODO 3: טעינה ברקע. המסך זמין מיד, והרשימה מתמלאת כשהטעינה מסתיימת
+        progressLoad = findViewById(R.id.progressLoad);
+        if (!ItemRepository.isLoaded()) {
+            progressLoad.setVisibility(View.VISIBLE);
+            tvEmpty.setText("טוען מציאות…");
+        }
+        // קוראים ל-ItemRepository.loadDemoItems עם lambda. בתוכה: אם isFinishing או isDestroyed – יוצאים.
+        // אחרת: מסתירים את progressLoad וקוראים ל-refreshList
+        ItemRepository.loadDemoItems(() -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            progressLoad.setVisibility(View.GONE);
+            refreshList();
+        });
+
     }
 
-    // שלב 3, TODO 3: בונים מחדש את מה שמוצג, לפי הסינון, ומודיעים ל-Adapter
+    // שלב 4, TODO 5: מתחילים לרענן כשהמסך גלוי, ועוצרים כשהוא מוסתר
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // מרעננים מיד, מוציאים מהתור את refreshTicker (שלא יהיו שניים), ומכניסים אותו בעוד REFRESH_MS
+        handler.removeCallbacks(refreshTicker);
+        handler.postDelayed(refreshTicker, REFRESH_MS);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        // מוציאים מהתור את refreshTicker
+    }
+
+    // שלב 3: בונים מחדש את מה שמוצג, לפי הסינון, ומודיעים ל-Adapter
     private void refreshList() {
-        //   shownItems.clear()
-        //   לולאה על ItemRepository.getAll(): להוסיף ל-shownItems אם !openOnly או שהמציאה לא הוחזרה
-        //   adapter.notifyDataSetChanged()
         shownItems.clear();
-        for (FoundItem item : ItemRepository.getAll()){
-            if (!openOnly || !item.isReturned()){
+        for (FoundItem item : ItemRepository.getAll()) {
+            if (!openOnly || !item.isReturned()) {
                 shownItems.add(item);
             }
         }
@@ -163,7 +202,7 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // שלב 3, TODO 5: חלון פרטים עם layout משלנו
+    // שלב 3: חלון פרטים עם layout משלנו
     private void showDetails(FoundItem item) {
         Dialog dialog = new Dialog(this);
         dialog.setContentView(R.layout.dialog_item_details);
@@ -175,60 +214,47 @@ public class MainActivity extends AppCompatActivity {
         Button btnReturned = dialog.findViewById(R.id.btnReturned);
         Button btnClose = dialog.findViewById(R.id.btnClose);
 
-        //   showImage(item, ivBig), ו-tvInfo = שם, מקום ושעה
-        //   btnCall.setEnabled(item.hasPhone())  (מקרה קצה: המוצא לא השאיר טלפון)
-        //   btnReturned: טקסט לפי isReturned
-        //   btnCall -> IntentHelper.dial, btnNavigate -> IntentHelper.navigate
-        //   btnReturned -> להפוך את returned, refreshList, dismiss
-        //   btnClose -> dismiss
-        //   ובסוף: dialog.show()
         showImage(item, ivBig);
-        tvInfo.setText(item.getTitle() + "\n" + item.getLocation() + " . " + item.getTimeText());
+        tvInfo.setText(item.getTitle() + "\n" + item.getLocation() + " · " + item.getTimeText());
+        // מקרה קצה: המוצא לא השאיר טלפון
         btnCall.setEnabled(item.hasPhone());
-        if (item.isReturned()){
-            btnReturned.setText("בטל סימון הוחזר");
-        } else {
-            btnReturned.setText("סמן שהוחזר לבעלים");
-        }
-        btnCall.setOnClickListener(view -> {
-            IntentHelper.dial(this, item.getFinderPhone());
-        });
-        btnNavigate.setOnClickListener(view -> {
-            IntentHelper.navigate(this, item.getLocation());
-        });
-        btnReturned.setOnClickListener(view -> {
+        btnReturned.setText(item.isReturned() ? "בטל סימון הוחזר" : "סמן שהוחזר לבעלים");
+
+        btnCall.setOnClickListener(v -> IntentHelper.dial(this, item.getFinderPhone()));
+        btnNavigate.setOnClickListener(v -> IntentHelper.navigate(this, item.getLocation()));
+        btnReturned.setOnClickListener(v -> {
             item.setReturned(!item.isReturned());
             refreshList();
             dialog.dismiss();
         });
-        btnClose.setOnClickListener(view -> {
-            dialog.dismiss();
-        });
+        btnClose.setOnClickListener(v -> dialog.dismiss());
         dialog.show();
     }
 
-    // שלב 3, TODO 6: סרגל, המבורגר ופעולות התפריט
+    // שלב 3: סרגל, המבורגר ופעולות התפריט
     private void initializeMenu() {
         drawerLayout = findViewById(R.id.drawer_layout);
         NavigationView navigationView = findViewById(R.id.nav_view);
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
 
-        //   ActionBarDrawerToggle עם R.string.navigation_drawer_open ו-R.string.navigation_drawer_close,
-        //   addDrawerListener ואז syncState
-        ActionBarDrawerToggle toggle = new ActionBarDrawerToggle(this, drawerLayout, toolbar, R.string.navigation_drawer_open, R.string.navigation_drawer_close);
+        ActionBarDrawerToggle toggle = new ActionBarDrawerToggle(
+                this, drawerLayout, toolbar, R.string.navigation_drawer_open, R.string.navigation_drawer_close);
         drawerLayout.addDrawerListener(toggle);
         toggle.syncState();
-
 
         // אחרי סיבוב מסך: שהסימון בתפריט יתאים למצב הסינון
         navigationView.getMenu().findItem(R.id.menu_open_only).setChecked(openOnly);
 
         navigationView.setNavigationItemSelectedListener(item -> {
             int id = item.getItemId();
-            // menu_report -> reportLauncher.launch(new Intent(this, ReportActivity.class))
-            // menu_open_only -> להפוך את openOnly, item.setChecked(openOnly), refreshList
-            if (id == R.id.menu_share) {
+            if (id == R.id.menu_report) {
+                reportLauncher.launch(new Intent(this, ReportActivity.class));
+            } else if (id == R.id.menu_open_only) {
+                openOnly = !openOnly;
+                item.setChecked(openOnly);
+                refreshList();
+            } else if (id == R.id.menu_share) {
                 shareSummary();
             } else if (id == R.id.menu_call_office) {
                 IntentHelper.dial(this, OFFICE_PHONE);
@@ -238,14 +264,6 @@ public class MainActivity extends AppCompatActivity {
                         .setMessage("פתוחות: " + ItemRepository.countOpen() + " מתוך " + ItemRepository.size())
                         .setPositiveButton("סגור", null)
                         .show();
-            }
-            else if (id == R.id.menu_report){
-                reportLauncher.launch(new Intent(this, ReportActivity.class));
-            }
-            else if (id == R.id.menu_open_only){
-                openOnly = !openOnly;
-                item.setChecked(openOnly);
-                refreshList();
             }
             drawerLayout.closeDrawer(GravityCompat.START);
             return true;
@@ -261,14 +279,17 @@ public class MainActivity extends AppCompatActivity {
         IntentHelper.share(this, latest.toShareText());
     }
 
-    // שלב 3, TODO 7: מוחקים את המציאה עצמה, לא position. אחרי סינון position כבר מצביע על מציאה אחרת
+    // שלב 3: מוחקים את המציאה עצמה, לא position. אחרי סינון position כבר מצביע על מציאה אחרת
     private void confirmDelete(FoundItem item) {
-        //   AlertDialog.Builder: כותרת "למחוק את ...?", הודעה, כפתור "מחק" שקורא ל-ItemRepository.remove(item)
-        //   ול-refreshList, וכפתור "ביטול" (null). ובסוף show()
-        new AlertDialog.Builder(this).setTitle("למחוק את " + item.getTitle() + "?").setMessage("האם אתה בטוח שברצונך למחוק מציאה זו?").setPositiveButton("מחק", (dialog, which) -> {
-            ItemRepository.remove(item);
-            refreshList();
-        }).setNegativeButton("ביטול", null).show();
+        new AlertDialog.Builder(this)
+                .setTitle("למחוק את " + item.getTitle() + "?")
+                .setMessage("אי אפשר לבטל את המחיקה")
+                .setPositiveButton("מחק", (d, which) -> {
+                    ItemRepository.remove(item);
+                    refreshList();
+                })
+                .setNegativeButton("ביטול", null)
+                .show();
     }
 
     // הרשימה עצמה שורדת סיבוב כי היא ב-ItemRepository. צריך לשמור רק את מצב הסינון
